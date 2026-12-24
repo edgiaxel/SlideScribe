@@ -1,14 +1,16 @@
 # SlideScribe
 
-**Turn lecture slides and recordings into editable, source-grounded study notes.**
+**Turn lecture slides and recordings into editable study notes with source references.**
 
-SlideScribe is an AI-assisted lecture companion that synthesizes lecture slides (PDF) and audio recordings into structured, editable notes with verified source citations, interactive quizzes, and flashcards.
+SlideScribe is an AI-assisted lecture companion that synthesizes PDF slides and audio recordings into editable notes, quizzes, and flashcards.
 
-Unlike generic summarizers that detach content from its origins, SlideScribe anchors every synthesized insight to exact slide numbers (`[Slide N]`) or audio timestamps (`[MM:SS]`), allowing students to verify and trust their notes.
+The citation list comes from extracted page numbers and transcript timestamps. Generated note text is not independently checked against the source, so reviewers should verify it before relying on it.
 
 ---
 
 ## Application Screenshots
+
+Screenshots show synthetic interface data. They do not represent real lecture sources or verified model output.
 
 Captured from automated browser smoke tests running Google Chrome:
 
@@ -28,7 +30,7 @@ Captured from automated browser smoke tests running Google Chrome:
 
 ## Status & Features
 
-### Implemented & Verified
+### Implemented Features
 
 - **Unified Editorial Shell**: Persistent sidebar with collapsible workspaces, note listings, view switcher, and a warm editorial theme (`Literata` serif, `Manrope` sans).
 - **Workspace & Note Organization**:
@@ -44,19 +46,20 @@ Captured from automated browser smoke tests running Google Chrome:
   - PDF slide processing with page-by-page text extraction (`pypdf`) preserving slide numbers.
   - Audio transcription via `faster-whisper` (`base` model on CPU/CUDA) with timestamped segments.
   - Validation enforcing 100MB file size limits and automatic temporary file cleanup.
-- **Grounded Note Generation (Gemma)**:
+- **Source-Linked Note Generation (Gemma)**:
   - Local LLM inference using Ollama with `gemma3:4b`.
-  - Strict grounding prompt: synthesizes structured lecture notes with verified `[Slide N]` and `[MM:SS]` citation tags, separating extracted facts from AI interpretation.
+  - The prompt asks for notes linked to source material. The API returns citation metadata derived from extracted pages and transcript segments; it does not verify every claim in generated prose.
 - **Study Mode**:
   - Generates multiple-choice quiz questions with instant answer validation and source references.
   - Generates interactive flashcards with 3D flip card animations and card-by-card navigation.
   - **Prompt & Depth Controls**: Toggle between Standard (3-4 questions) and In-Depth (5-6+ questions), with an optional custom focus prompt to target specific topics or formulas.
 - **Database Persistence**:
-  - Async MongoDB Atlas integration via `motor`, with automatic fallback to memory storage when disconnected.
-  - Health check endpoint at `/api/health` reporting live database status.
+  - Optional MongoDB Atlas persistence via `motor`; without `MONGODB_URI`, notes, processing jobs, and study sets stay in process memory and disappear when the backend restarts.
+  - The `/api/health` database fields report configuration, not a verified database connection.
 - **Automated Verification**:
-  - 10-test backend pytest suite covering health, note CRUD, workspace cascading operations, PDF/audio extraction, and live Gemma synthesis.
-  - Headless Chrome browser smoke test driving the application via Chrome DevTools Protocol (CDP), testing navigation, editing, autosave, tabs, and telemetry.
+  - Backend tests cover API health, note CRUD, workspace operations, file processing, citations, CORS, and study-set caching. Provider-dependent paths use synthetic responses.
+  - The optional live Ollama test requires `RUN_LIVE_OLLAMA_TESTS=1`, a running server, and a downloaded model.
+  - The browser smoke script requires a running backend and frontend. Its screenshot output does not verify provider behavior or citation accuracy.
 
 ### Planned Features (Roadmap)
 
@@ -94,7 +97,7 @@ Captured from automated browser smoke tests running Google Chrome:
   ```bash
   ollama run gemma3:4b
   ```
-- **MongoDB Atlas** (Optional): A free cluster connection string. If omitted, the application falls back to local in-memory storage.
+- **MongoDB** (Optional): A connection string. If omitted, the application uses process-local in-memory storage.
 - **Google Chrome**: (Optional, for running browser smoke tests).
 
 ---
@@ -128,8 +131,9 @@ Edit `backend/.env` with your settings (placeholders shown below):
 
 ```ini
 # Server Settings
-HOST=0.0.0.0
+HOST=127.0.0.1
 PORT=8000
+CORS_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
 
 # MongoDB Atlas (leave empty to use local memory fallback)
 MONGODB_URI=mongodb+srv://<username>:<password>@cluster0.mongodb.net/slidescribe?retryWrites=true&w=majority
@@ -151,7 +155,7 @@ MAX_INPUT_CHARS_PER_PROMPT=12000
 Start the FastAPI backend:
 
 ```bash
-.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
 Verify backend health:
@@ -164,8 +168,8 @@ Expected output:
 ```json
 {
   "status": "healthy",
-  "database": "mongodb_atlas",
-  "mongodb_configured": true,
+  "database": "local_memory",
+  "mongodb_configured": false,
   "whisper": {
     "model_size": "base",
     "device": "cpu",
@@ -197,10 +201,11 @@ The frontend application will be live at:
 
 ### Backend Automated Tests
 
-Run the full pytest suite (includes note CRUD, workspace cascade deletion, PDF/audio extraction, and live Gemma synthesis):
+Install the development dependencies, then run deterministic tests. The default suite does not call Ollama or MongoDB:
 
 ```bash
 cd backend
+pip install -r requirements-dev.txt
 PYTHONPATH=. .venv/bin/pytest tests/ -v
 ```
 
@@ -262,7 +267,17 @@ SlideScribe/
 
 1. **Local Inference Speed**: Running `faster-whisper` and `gemma3:4b` on CPU can take 15–25 seconds for large PDFs or audio files. GPU acceleration (CUDA) is supported via `WHISPER_DEVICE=cuda` when available.
 2. **Slide Format**: Currently supports PDF presentations natively. PowerPoint `.pptx` presentations must be exported to PDF before importing.
-3. **Deployment**: Currently validated for local execution; cloud deployment on Render is planned for a future milestone.
+3. **Deployment**: The default backend binds to `127.0.0.1`. Public deployment is not ready: API routes have no authentication, and changing `HOST` does not add access control.
+
+## Data Handling and Access
+
+- Every API route is unauthenticated. CORS limits browser origins; it does not restrict direct API clients. Keep the backend on a trusted local machine until authentication and authorization exist.
+- PDF text and audio transcripts are sent to the Ollama service at `OLLAMA_BASE_URL` for note and study generation. The default URL is local; setting a remote URL sends extracted source text to that host.
+- MongoDB stores notes, extracted source materials in processing-job records, and generated study sets. The current storage code does not configure retention or TTL cleanup for those records.
+- Without MongoDB configuration, those records remain in process memory and are lost when the backend restarts.
+- Upload size is checked per file after the request body has been read. There is no aggregate limit for a multi-file request.
+- Temporary upload files are removed in the processing route's `finally` block. Provider failures and interrupted process shutdowns were not tested for cleanup.
+- Keep `.env` private. Do not put provider credentials in frontend variables or screenshots.
 
 ---
 

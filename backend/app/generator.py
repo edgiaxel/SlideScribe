@@ -43,7 +43,7 @@ def build_grounded_prompt(sources: List[SourceMaterial]) -> Tuple[str, List[Cita
 
                 # Keep citation reference
                 verifiable_citations.append(Citation(
-                    id=f"cite-slide-{page.page_number}",
+                    id=f"cite-{s.id}-slide-{page.page_number}",
                     type="slide",
                     source_title=s.filename,
                     reference_label=f"Slide {page.page_number}",
@@ -63,7 +63,7 @@ def build_grounded_prompt(sources: List[SourceMaterial]) -> Tuple[str, List[Cita
 
                 # Keep citation reference
                 verifiable_citations.append(Citation(
-                    id=f"cite-audio-{seg.id}",
+                    id=f"cite-{s.id}-audio-{seg.id}",
                     type="audio",
                     source_title=s.filename,
                     reference_label=seg.timestamp_label,

@@ -13,6 +13,30 @@ async def test_health_check():
         assert data["status"] == "healthy"
 
 @pytest.mark.anyio
+async def test_cors_allows_local_frontend_and_rejects_unlisted_origins():
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        allowed = await client.options(
+            "/api/health",
+            headers={
+                "Origin": "http://localhost:5173",
+                "Access-Control-Request-Method": "GET",
+            },
+        )
+        blocked = await client.options(
+            "/api/health",
+            headers={
+                "Origin": "https://unlisted.example",
+                "Access-Control-Request-Method": "GET",
+            },
+        )
+
+    assert allowed.status_code == 200
+    assert allowed.headers.get("access-control-allow-origin") == "http://localhost:5173"
+    assert blocked.status_code == 400
+    assert blocked.headers.get("access-control-allow-origin") is None
+
+@pytest.mark.anyio
 async def test_note_crud():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:

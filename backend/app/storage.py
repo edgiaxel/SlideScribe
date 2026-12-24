@@ -18,35 +18,12 @@ class StorageManager:
         self._memory_study_sets: Dict[str, dict] = {}
 
         now = datetime.now(timezone.utc)
-        self._memory_notes["note-forecasting"] = {
-            "id": "note-forecasting",
-            "title": "Understanding Forecasting",
-            "workspace": "Business Analytics",
-            "content": """<h2>Understanding Forecasting in Modern Operations</h2>
-<p>Forecasting uses historical observations to estimate future outcomes across business horizons. Organizations rely heavily on dynamic models to balance seasonal trends, short-term demand variations, and macroeconomic shifts to avoid inventory overruns.</p>
-<blockquote><p>“A forecast is an operational estimate, never an absolute guarantee.” — Prof. Aris Thorne</p></blockquote>
-<h3>1. Quantitative vs. Qualitative Forecasting</h3>
-<p>While quantitative techniques leverage structured historical metrics, qualitative frameworks translate professional intuition and consumer sentiment into directional benchmarks. During initial product releases where longitudinal data is absent, consensus panels provide baseline projections.</p>
-<ul>
-<li><strong>Quantitative:</strong> Time series smoothing (SMA, EMA), ARIMA autoregressive techniques.</li>
-<li><strong>Qualitative:</strong> Delphi method panel consensus, executive opinion matrices.</li>
-</ul>""",
-            "citations": [
-                {
-                    "id": "c1",
-                    "type": "slide",
-                    "source_title": "Lecture_03_Forecasting.pdf",
-                    "reference_label": "Slide 14 · PPTX",
-                    "details": "Time-series curve with upper and lower 95% forecast boundaries."
-                },
-                {
-                    "id": "c2",
-                    "type": "audio",
-                    "source_title": "Lecture Audio Recording",
-                    "reference_label": "18:40",
-                    "details": "“Remember this for the midterm: always state your assumptions before selecting ARIMA or moving averages.”"
-                }
-            ],
+        self._memory_notes["sample-note"] = {
+            "id": "sample-note",
+            "title": "Sample note",
+            "workspace": "Examples",
+            "content": "<h2>Sample note</h2><p>This demonstration content is for the editor preview. It is not from an uploaded lecture.</p>",
+            "citations": [],
             "created_at": now,
             "updated_at": now
         }

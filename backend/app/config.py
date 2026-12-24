@@ -6,8 +6,16 @@ load_dotenv()
 
 MONGODB_URI: Optional[str] = os.getenv("MONGODB_URI", "").strip() or None
 MONGODB_DB_NAME: str = os.getenv("MONGODB_DB_NAME", "slidescribe")
-HOST: str = os.getenv("HOST", "0.0.0.0")
+HOST: str = os.getenv("HOST", "127.0.0.1")
 PORT: int = int(os.getenv("PORT", "8000"))
+CORS_ALLOWED_ORIGINS: list[str] = [
+    origin.strip()
+    for origin in os.getenv(
+        "CORS_ALLOWED_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173",
+    ).split(",")
+    if origin.strip()
+]
 
 # Processing & Upload Constraints
 MAX_FILE_SIZE_BYTES: int = int(os.getenv("MAX_FILE_SIZE_BYTES", str(100 * 1024 * 1024))) # 100MB

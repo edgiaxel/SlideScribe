@@ -15,6 +15,7 @@ from app.models import (
 )
 from app.storage import storage
 from app.config import (
+    CORS_ALLOWED_ORIGINS,
     MONGODB_URI,
     MAX_FILE_SIZE_BYTES,
     WHISPER_MODEL_SIZE,
@@ -37,7 +38,7 @@ app = FastAPI(
 # Enable CORS for frontend development
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=CORS_ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

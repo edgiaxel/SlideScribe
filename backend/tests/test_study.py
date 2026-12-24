@@ -1,5 +1,6 @@
 import pytest
 from httpx import AsyncClient, ASGITransport
+from app.models import FlashcardItem, QuizOption, QuizQuestion, StudySetResponse
 from app.main import app
 
 @pytest.mark.anyio
@@ -11,7 +12,36 @@ async def test_get_study_materials_nonexistent_note():
         assert "not found" in response.json()["detail"].lower()
 
 @pytest.mark.anyio
-async def test_study_materials_generation_and_caching():
+async def test_study_materials_generation_and_caching(monkeypatch):
+    generated = 0
+
+    async def generate_study_set(note_id, note_title, note_content, citations=None, **kwargs):
+        nonlocal generated
+        generated += 1
+        return StudySetResponse(
+            note_id=note_id,
+            note_title=note_title,
+            quiz_questions=[
+                QuizQuestion(
+                    id=1,
+                    topic="Validation",
+                    question=f"Synthetic question {generated}?",
+                    options=[
+                        QuizOption(id="A", text="Training folds", correct=True),
+                        QuizOption(id="B", text="Test folds", correct=False),
+                        QuizOption(id="C", text="No folds", correct=False),
+                        QuizOption(id="D", text="Unknown", correct=False),
+                    ],
+                    explanation="The answer comes from the synthetic note fixture.",
+                    source_ref="[Slide 3]",
+                )
+            ],
+            flashcards=[
+                FlashcardItem(id=1, term="Cross-validation", definition="A model evaluation method.", source_ref="[Slide 3]")
+            ],
+        )
+
+    monkeypatch.setattr("app.generator.generate_study_set", generate_study_set)
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         # 1. Create a note with verifiable content and citations
@@ -68,8 +98,10 @@ async def test_study_materials_generation_and_caching():
         cached_res = await client.get(f"/api/notes/{note_id}/study")
         assert cached_res.status_code == 200
         assert cached_res.json()["quiz_questions"][0]["question"] == first_q["question"]
+        assert generated == 1
 
         # 4. Test forced regeneration via POST
         regen_res = await client.post(f"/api/notes/{note_id}/study")
         assert regen_res.status_code == 200
         assert len(regen_res.json()["quiz_questions"]) >= 1
+        assert generated == 2
